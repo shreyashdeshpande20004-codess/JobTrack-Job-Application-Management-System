@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JobTrack – Job Application Manager</title>
+<style>
+:root{font-family:Inter,Arial,sans-serif;color:#1e293b;background:#f4f7fb}*{box-sizing:border-box}
+body{margin:0}header{background:#172554;color:white;padding:22px max(5%,calc((100% - 1180px)/2));display:flex;align-items:center;justify-content:space-between}
+header h1{margin:0;font-size:25px}header span{color:#c7d2fe;font-size:14px}
+main{max-width:1180px;margin:28px auto;padding:0 18px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:14px;margin-bottom:20px}
+.card,.panel{background:white;border-radius:13px;padding:18px;box-shadow:0 4px 18px #0f172a0c}.stat-label{font-size:13px;color:#64748b}.stat-value{font-size:28px;font-weight:700;margin-top:7px}
+.columns{display:grid;grid-template-columns:330px 1fr;gap:18px}.panel h2{font-size:18px;margin:0 0 16px}
+label{font-size:13px;font-weight:600;color:#475569}input,select,textarea{width:100%;padding:10px;margin:6px 0 13px;border:1px solid #d8dfeb;border-radius:7px;font:inherit;background:white}
+button{border:0;border-radius:7px;background:#2563eb;color:white;padding:10px 14px;cursor:pointer;font-weight:600}button:hover{background:#1d4ed8}
+button.secondary{background:#64748b}button.danger{background:#dc2626}.toolbar{display:flex;gap:8px;margin-bottom:12px}.toolbar input,.toolbar select{margin:0}
+.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:12px 9px;border-bottom:1px solid #edf0f5;white-space:nowrap}th{color:#64748b;font-size:12px}
+.pill{font-size:11px;background:#e0e7ff;color:#3730a3;padding:5px 8px;border-radius:20px}.actions{display:flex;gap:6px}.actions button{font-size:12px;padding:7px 9px}
+.muted{font-size:13px;color:#64748b}.notice{margin-top:12px;color:#b91c1c;font-size:13px}
+@media(max-width:850px){.columns{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>JobTrack</h1><span>Keep your job search organized</span></header>
+<main>
+<section class="stats" id="stats"></section>
+<div class="columns">
+<section class="panel">
+<h2 id="formTitle">Add an application</h2>
+<form id="jobForm">
+<input type="hidden" id="jobId">
+<label>Company name *</label><input id="companyName" required maxlength="150" placeholder="e.g. Infosys">
+<label>Job title *</label><input id="jobTitle" required maxlength="150" placeholder="e.g. Java Developer">
+<label>Location</label><input id="location" placeholder="e.g. Pune">
+<label>Job type</label><select id="jobType"><option>Full-time</option><option>Internship</option><option>Contract</option><option>Part-time</option></select>
+<label>Contact email</label><input id="contactEmail" type="email" placeholder="hr@example.com">
+<label>Annual salary</label><input id="salary" type="number" min="0" step="0.01" placeholder="e.g. 450000">
+<label>Status</label><select id="status"><option>APPLIED</option><option>SHORTLISTED</option><option>INTERVIEW</option><option>SELECTED</option><option>REJECTED</option><option>WITHDRAWN</option></select>
+<label>Applied date</label><input id="appliedDate" type="date">
+<label>Notes</label><textarea id="notes" rows="3" maxlength="2000" placeholder="Recruiter details, next steps..."></textarea>
+<button id="saveBtn" type="submit">Save application</button>
+<button id="cancelBtn" type="button" class="secondary" hidden>Cancel</button>
+</form>
+<p class="muted">Fields marked * are required.</p>
+</section>
+<section class="panel">
+<h2>Your applications</h2>
+<div class="toolbar"><input id="search" placeholder="Search company or job title...">
+<select id="filter"><option value="">All statuses</option><option>APPLIED</option><option>SHORTLISTED</option><option>INTERVIEW</option><option>SELECTED</option><option>REJECTED</option><option>WITHDRAWN</option></select></div>
+<div class="table-wrap"><table><thead><tr><th>Company / role</th><th>Location</th><th>Status</th><th>Applied</th><th>Actions</th></tr></thead><tbody id="jobs"></tbody></table></div>
+<p id="message" class="muted"></p><p id="error" class="notice"></p>
+</section>
+</div>
+</main>
+<script>
+const API='/api/jobs';
+const $=id=>document.getElementById(id);
+const fields=['companyName','jobTitle','location','jobType','contactEmail','salary','status','appliedDate','notes'];
+async function api(url,options={}) {
+  const response=await fetch(url,{...options,headers:{'Content-Type':'application/json',...(options.headers||{})}});
+  if(!response.ok){let body={};try{body=await response.json()}catch{}throw new Error(body.error||`HTTP ${response.status}`)}
+  return response.status===204?null:response.json();
+}
+function safe(value=''){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function load(){
+  $('error').textContent='';
+  try{
+    const params=new URLSearchParams();
+    if($('search').value.trim())params.set('search',$('search').value.trim());
+    if($('filter').value)params.set('status',$('filter').value);
+    const [jobs,stats]=await Promise.all([api(`${API}?${params}`),api(`${API}/dashboard`)]);
+    $('stats').innerHTML=Object.entries({Total:stats.total,Applied:stats.applied,Shortlisted:stats.shortlisted,Interviews:stats.interview,Selected:stats.selected,Rejected:stats.rejected}).map(([label,value])=>`<div class="card"><div class="stat-label">${label}</div><div class="stat-value">${value}</div></div>`).join('');
+    $('jobs').innerHTML=jobs.map(job=>`<tr><td><strong>${safe(job.companyName)}</strong><br><span class="muted">${safe(job.jobTitle)}</span></td><td>${safe(job.location||'-')}</td><td><span class="pill">${safe(job.status)}</span></td><td>${safe(job.appliedDate||'-')}</td><td><div class="actions"><button onclick="editJob(${job.id})">Edit</button><button class="danger" onclick="removeJob(${job.id})">Delete</button></div></td></tr>`).join('');
+    $('message').textContent=jobs.length?`${jobs.length} application(s) found.`:'No applications yet. Add your first one!';
+  }catch(error){$('error').textContent=error.message+' — check that Spring Boot and MySQL are running.';}
+}
+$('jobForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const data={};
+  fields.forEach(field=>data[field]=$(field).value||null);
+  data.salary=data.salary?Number(data.salary):null;
+  try{
+    const id=$('jobId').value;
+    await api(id?`${API}/${id}`:API,{method:id?'PUT':'POST',body:JSON.stringify(data)});
+    resetForm();await load();
+  }catch(error){$('error').textContent=error.message;}
+});
+async function editJob(id){
+  try{
+    const job=await api(`${API}/${id}`);
+    $('jobId').value=job.id;
+    fields.forEach(field=>$(field).value=job[field]??'');
+    $('formTitle').textContent='Update application';$('saveBtn').textContent='Update application';$('cancelBtn').hidden=false;
+    window.scrollTo({top:0,behavior:'smooth'});
+  }catch(error){$('error').textContent=error.message;}
+}
+async function removeJob(id){
+  if(!confirm('Delete this job application?'))return;
+  try{await api(`${API}/${id}`,{method:'DELETE'});await load();}
+  catch(error){$('error').textContent=error.message;}
+}
+function resetForm(){
+  $('jobForm').reset();$('jobId').value='';$('formTitle').textContent='Add an application';$('saveBtn').textContent='Save application';$('cancelBtn').hidden=true;
+}
+$('cancelBtn').addEventListener('click',resetForm);
+$('search').addEventListener('input',load);
+$('filter').addEventListener('change',load);
+load();
+</script>
+</body>
+</html>

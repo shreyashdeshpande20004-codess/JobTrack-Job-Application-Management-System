@@ -1,0 +1,8 @@
+com\jobtrack\entity\ApplicationStatus.class
+com\jobtrack\controller\ApiExceptionHandler.class
+com\jobtrack\JobTrackApplication.class
+com\jobtrack\repository\JobApplicationRepository.class
+com\jobtrack\service\JobApplicationService.class
+com\jobtrack\controller\JobApplicationController.class
+com\jobtrack\entity\JobApplication.class
+com\jobtrack\service\ResourceNotFoundException.class
